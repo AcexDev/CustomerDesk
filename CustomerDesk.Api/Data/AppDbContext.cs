@@ -13,6 +13,8 @@ public class AppDbContext : DbContext
         get { return Set<Customer>(); }
     }
 
+    public DbSet<User> Users => Set<User>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Customer>().HasQueryFilter(c => !c.IsDeleted);

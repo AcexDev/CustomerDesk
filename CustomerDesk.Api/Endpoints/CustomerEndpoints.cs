@@ -7,7 +7,7 @@ public static class CustomerEndpoints
 {
     public static RouteGroupBuilder MapCustomerEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/customers").WithTags("Customers");
+        var group = app.MapGroup("/api/customers").WithTags("Customers").RequireAuthorization();
 
         group.MapPost("/", async (CreateCustomerDto dto, ICustomerService s) =>
         {
@@ -32,11 +32,11 @@ public static class CustomerEndpoints
         {
             await s.DeleteAsync(id);
             return Results.NoContent();
-        });
+        }).RequireAuthorization("AdminOnly");
 
         group.MapGet("/deleted", (ICustomerService s) => s.ListDeletedAsync());
 
-        group.MapPost("/{id:int}/restore", (int id, ICustomerService s) => s.RestoreAsync(id));
+        group.MapPost("/{id:int}/restore", (int id, ICustomerService s) => s.RestoreAsync(id)).RequireAuthorization("AdminOnly");
 
         return group;
     }
