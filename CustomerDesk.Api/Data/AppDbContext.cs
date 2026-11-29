@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace CustomerDesk.Api;
+namespace CustomerDesk.Api.Data;
 
 public class AppDbContext : DbContext
 {

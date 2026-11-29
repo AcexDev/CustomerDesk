@@ -1,4 +1,5 @@
-namespace CustomerDesk.Api;
+namespace CustomerDesk.Api.Data;
+using CustomerDesk.Api.DTOs;
 
 public class Customer
 {
@@ -8,4 +9,6 @@ public class Customer
     public string Phone { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public bool IsDeleted { get; set; }
+
+    public CustomerDto ToDto() => new(Id, FullName, Email, Phone, CreatedAt);
 }

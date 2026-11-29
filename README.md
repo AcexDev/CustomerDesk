@@ -14,7 +14,13 @@ From the repository root:
 dotnet run --project CustomerDesk.Api
 ```
 
-With the included HTTP launch profile, the API runs at `http://localhost:5176`. In Development, open `http://localhost:5176/swagger` to use Swagger UI.
+The default `http` launch profile sets the environment to `Development`, starts the API at `http://localhost:5000`, and opens Swagger UI at `http://localhost:5000/swagger`. A plain `dotnet run` uses this profile automatically. To select it explicitly:
+
+```powershell
+dotnet run --project CustomerDesk.Api --launch-profile http
+```
+
+If you pass `--no-launch-profile`, set `ASPNETCORE_ENVIRONMENT=Development` yourself to enable Swagger UI.
 
 The API applies pending EF Core migrations at startup. By default, SQLite stores data in `CustomerDesk.Api/CustomerDesk.db`. This local database file is ignored by Git; migrations are committed as source code.
 
