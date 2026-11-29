@@ -9,6 +9,7 @@ public class Customer
     public string Phone { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public bool IsDeleted { get; set; }
-
-    public CustomerDto ToDto() => new(Id, FullName, Email, Phone, CreatedAt);
+    // Data/Customer.cs
+    public DateTime? UpdatedAt { get; set; }
+    public CustomerDto ToDto() => new(Id, FullName, Email, Phone, CreatedAt, UpdatedAt);
 }
