@@ -99,4 +99,20 @@ public class CustomerService(AppDbContext db) : ICustomerService
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException) { throw new ConflictException("Email or phone number is already in use."); }
     }
+
+    public async Task<List<CustomerDto>> ListDeletedAsync() =>
+        await db.Customers.IgnoreQueryFilters().Where(c => c.IsDeleted)
+            .OrderBy(c => c.Id).Select(c => c.ToDto()).ToListAsync();
+
+    public async Task<CustomerDto> RestoreAsync(int id)
+    {
+        var c = await db.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == id && c.IsDeleted)
+            ?? throw new NotFoundException($"No deleted customer has ID {id}.");
+        await EnsureUniqueAsync(c.Email, c.Phone, id);
+
+        c.IsDeleted = false;
+        c.UpdatedAt = DateTime.UtcNow;
+        await SaveAsync();
+        return c.ToDto();
+    }
 }

@@ -11,4 +11,6 @@ public interface ICustomerService
     Task<CustomerDto> PatchAsync(int id, PatchCustomerDto dto);
     Task DeleteAsync(int id);
     Task<AvailabilityDto> CheckAvailabilityAsync(string? email, string? phone);
+    Task<List<CustomerDto>> ListDeletedAsync();
+    Task<CustomerDto> RestoreAsync(int id);
 }

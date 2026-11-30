@@ -7,4 +7,5 @@ public record CustomerDto
     string Email,
     string Phone,
     DateTime CreatedAt
-);
+,
+    DateTime? updatedAt);
