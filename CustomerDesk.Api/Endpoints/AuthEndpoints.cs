@@ -17,7 +17,8 @@ public static class AuthEndpoints
     {
         app.MapPost("/api/auth/login", async (LoginDto dto, AppDbContext db, IConfiguration cfg) =>
         {
-            var user = await db.Users.FirstOrDefaultAsync(u => u.Username == dto.Username);
+            var username = dto.Username.Trim().ToLowerInvariant();
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
             if (user is null ||
                 new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, dto.Password) == PasswordVerificationResult.Failed)
                 return Results.Problem(statusCode: 401, title: "Unauthorized", detail: "Invalid username or password.");
@@ -50,5 +51,16 @@ public static class AuthEndpoints
             await db.SaveChangesAsync();
             return Results.Created($"/api/users/{u.Id}", new { u.Id, u.Username, u.Role });
         }).WithTags("Users").RequireAuthorization("AdminOnly");
-            }
+
+        app.MapGet("/api/auth/me", async (ClaimsPrincipal principal, AppDbContext db) =>
+        {
+            if (!int.TryParse(principal.FindFirst("sub")?.Value, out var id))
+                return Results.Unauthorized();
+
+            var user = await db.Users.FindAsync(id);
+            return user is null
+                ? Results.Unauthorized()
+                : Results.Ok(new { user.Id, user.Username, user.Role });
+        }).WithTags("Auth").RequireAuthorization();
+    }
 }
