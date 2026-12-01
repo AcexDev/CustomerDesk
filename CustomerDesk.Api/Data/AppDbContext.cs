@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,5 +21,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Customer>().HasIndex(c => c.Phone)
             .IsUnique()
             .HasFilter("\"IsDeleted\" = 0");
+        modelBuilder.Entity<User>()
+            .HasIndex(user => user.Username)
+            .IsUnique();
     }
 }

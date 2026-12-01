@@ -11,7 +11,9 @@ public static class CustomerEndpoints
 
     public static void MapCustomerEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/customers").WithTags("Customers");
+        var group = app.MapGroup("/api/customers")
+            .WithTags("Customers")
+            .RequireAuthorization();
 
         group.MapGet("/", async (string? name, string? email, AppDbContext db) =>
         {
@@ -118,7 +120,7 @@ public static class CustomerEndpoints
             customer.IsDeleted = true;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireAuthorization("AdminOnly");
 
         group.MapGet("/deleted", async (AppDbContext db) =>
             await db.Customers.IgnoreQueryFilters()
@@ -140,7 +142,7 @@ public static class CustomerEndpoints
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(customer));
-        });
+        }).RequireAuthorization("AdminOnly");
     }
 
     static Task<bool> EmailInUse(AppDbContext db, string email, int? exceptId = null) =>
