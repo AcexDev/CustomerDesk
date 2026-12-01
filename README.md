@@ -1,69 +1,61 @@
 # CustomerDesk
 
-CustomerDesk is an ASP.NET Core 10 Web API for managing customer records. It uses Entity Framework Core with SQLite and protects its API with JWT bearer authentication.
+CustomerDesk is an ASP.NET Core 10 API for managing customer records. It uses minimal APIs, Entity Framework Core, SQLite, and JWT bearer authentication.
 
-## Requirements
+## Run the API
 
-- .NET 10 SDK
-
-## Local setup
-
-From the repository root, configure the JWT signing key and the initial passwords with .NET User Secrets. Keep these values out of committed configuration files. Use a random signing key of at least 32 characters and passwords of your choice:
+Install the .NET 10 SDK. From the repository root, configure local secrets once:
 
 ```powershell
-dotnet user-secrets set "Jwt:Key" "replace-with-a-random-secret-at-least-32-characters" --project CustomerDesk.Api
-dotnet user-secrets set "Seed:AdminPassword" "choose-an-admin-password" --project CustomerDesk.Api
-dotnet user-secrets set "Seed:AgentPassword" "choose-an-agent-password" --project CustomerDesk.Api
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$key = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+
+dotnet user-secrets set "Jwt:Key" $key --project .\CustomerDesk.Api
+dotnet user-secrets set "BootstrapAdmin:Username" "admin" --project .\CustomerDesk.Api
+dotnet user-secrets set "BootstrapAdmin:Password" "replace-with-your-own-password" --project .\CustomerDesk.Api
 ```
 
-Run the API with the default `http` launch profile:
+Keep the signing key and bootstrap password in User Secrets; don't commit them. The first startup applies database migrations and creates the bootstrap Admin if one doesn't already exist.
+
+Run the API:
 
 ```powershell
 dotnet run --project CustomerDesk.Api
 ```
 
-The `http` profile sets the environment to `Development` and listens at `http://localhost:5176`. Swagger UI is available at [http://localhost:5176/swagger](http://localhost:5176/swagger). The `https` profile is also available with `dotnet run --project CustomerDesk.Api --launch-profile https`.
+The API listens at `http://localhost:5176`. In Development, OpenAPI is available at `/openapi/v1.json` and Swagger UI at `/swagger`. Use `CustomerDesk.Api/CustomerDesk.Api.http` to try the login and bearer-token requests.
 
-Swagger is enabled only in Development. If you use `--no-launch-profile`, set `ASPNETCORE_ENVIRONMENT=Development` yourself for local Swagger access.
+## Project structure
 
-On startup, the API applies pending EF Core migrations and creates `admin` and `agent` users if they do not already exist. Their initial passwords come from `Seed:AdminPassword` and `Seed:AgentPassword`. Seed passwords are only needed when the corresponding user is first created. The default SQLite database is `CustomerDesk.Api/CustomerDesk.db`; the database file is ignored by Git.
+- `Data` contains the database context and setup.
+- `Models` contains database entities.
+- `DTOs` contains request and response types.
+- `Endpoints` contains minimal API routes.
+- `Migrations` contains database schema changes.
 
 ## Authentication and roles
 
-`POST /api/auth/login` accepts a username and password and returns a JWT that expires after 30 minutes. Usernames are trimmed and matched case-insensitively. In Swagger, use **Authorize** and enter the token as a bearer token.
+`POST /api/auth/login` checks the username and password and returns a JWT that expires after 30 minutes. User passwords are stored as hashes. Send the token on protected requests using `Authorization: Bearer <token>`.
 
-The `admin` and `agent` accounts are seeded on the first run. An Admin can create more users through `POST /api/users`. New usernames are stored in lowercase; passwords must be at least 10 characters, and roles must be `Admin` or `Agent`.
+The first Admin is created from `BootstrapAdmin:Username` and `BootstrapAdmin:Password` the first time the app starts with no Admin account. Admins can create either Admin or Agent accounts through `POST /api/users`. Agents can't create accounts.
 
-All customer endpoints require a valid bearer token. Admin-only operations are marked in the endpoint table. `GET /api/auth/me` returns the current authenticated user's account details.
+All customer routes require a valid token. Deleting and restoring customers, and creating user accounts, require the Admin role.
 
 ## API endpoints
 
 | Method | Route | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | Anonymous | Authenticate and obtain a JWT |
-| `GET` | `/api/auth/me` | Authenticated | Get the current user's account details |
+| `POST` | `/api/auth/login` | Anonymous | Sign in and receive a JWT |
 | `POST` | `/api/users` | Admin | Create an Admin or Agent account |
-| `GET` | `/api/customers` | Authenticated | List active customers; optionally filter by `name` and/or `email` |
-| `GET` | `/api/customers/availability` | Authenticated | Check whether an email and/or phone number is available |
-| `GET` | `/api/customers/{id}` | Authenticated | Get an active customer by ID |
-| `POST` | `/api/customers` | Authenticated | Create a customer |
-| `PUT` | `/api/customers/{id}` | Authenticated | Replace a customer's name, email, and phone |
-| `PATCH` | `/api/customers/{id}` | Authenticated | Update supplied customer fields |
+| `GET` | `/api/customers` | Admin or Agent | List customers; optionally filter by `name` or `email` |
+| `GET` | `/api/customers/availability` | Admin or Agent | Check whether an email or phone is available |
+| `GET` | `/api/customers/{id}` | Admin or Agent | Get an active customer |
+| `POST` | `/api/customers` | Admin or Agent | Create a customer |
+| `PUT` | `/api/customers/{id}` | Admin or Agent | Replace a customer's details |
+| `PATCH` | `/api/customers/{id}` | Admin or Agent | Update supplied customer fields |
 | `DELETE` | `/api/customers/{id}` | Admin | Soft-delete a customer |
-| `GET` | `/api/customers/deleted` | Authenticated | List soft-deleted customers |
+| `GET` | `/api/customers/deleted` | Admin or Agent | List deleted customers |
 | `POST` | `/api/customers/{id}/restore` | Admin | Restore a deleted customer |
-
-Email addresses are trimmed and stored in lowercase. Email and phone numbers must be unique among active customers. Soft-deleted customers are hidden from normal customer queries, and their email and phone can be reused. Restoring a customer returns a conflict if another active customer now uses either value.
-
-Customer responses include `createdAt` and nullable `updatedAt` fields. Currently, `updatedAt` is set by the restore operation; regular `PUT` and `PATCH` updates do not set it yet.
-
-## Configuration
-
-The SQLite connection string is in `CustomerDesk.Api/appsettings.json`. Override it with the `ConnectionStrings__DefaultConnection` environment variable, for example:
-
-```powershell
-$env:ConnectionStrings__DefaultConnection = "Data Source=CustomerDesk.db"
-dotnet run --project CustomerDesk.Api
-```
-
-JWT issuer and audience are configured in `appsettings.json`. The signing key and initial account passwords should be supplied through User Secrets for local development or environment variables in other environments. ASP.NET Core does not load `.env` files by default.

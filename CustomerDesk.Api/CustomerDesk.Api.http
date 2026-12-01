@@ -1,2 +1,48 @@
-###
-GET http://127.0.0.1:5000/api/customers
+@host = http://localhost:5176
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwibmFtZSI6ImFjZXgiLCJyb2xlIjoiQWdlbnQiLCJleHAiOjE3OTYxMzI3NDUsImlzcyI6IkN1c3RvbWVyRGVzay5BcGkiLCJhdWQiOiJDdXN0b21lckRlc2suQ2xpZW50In0.3jZqOrs6QBKNYK8HexnMoZY5NsASzwpd0GcZSSBqE1U
+
+### Log in as the bootstrap Admin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "Acex",
+  "password": "testing321"
+}
+
+### Create an Agent account (requires Admin token)
+POST {{host}}/api/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "username": "Acex",
+  "password": "testing321",
+  "role": "Agent"
+}
+
+### Create another Admin account (requires Admin token)
+POST {{host}}/api/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "username": "admin2",
+  "password": "choose-a-password",
+  "role": "Admin"
+}
+
+### List customers (requires any valid token)
+GET {{host}}/api/customers
+Authorization: Bearer {{token}}
+
+### Create a customer (requires any valid token)
+POST {{host}}/api/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane1@example.com",
+  "phone": "565-0100"
+}

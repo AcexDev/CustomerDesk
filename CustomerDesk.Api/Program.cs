@@ -1,83 +1,114 @@
-using System.Text.Json.Serialization;
 using CustomerDesk.Api.Data;
 using CustomerDesk.Api.Endpoints;
-using CustomerDesk.Api.Errors;
-using CustomerDesk.Api.Services;
-using Microsoft.EntityFrameworkCore;
-using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using CustomerDesk.Api.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT signing key is missing.");
+
+var signingKey = Convert.FromBase64String(jwtKey);
+
+var issuer = builder.Configuration["Jwt:Issuer"]
+    ?? throw new InvalidOperationException("JWT issuer is missing.");
+
+var audience = builder.Configuration["Jwt:Audience"]
+    ?? throw new InvalidOperationException("JWT audience is missing.");
+
 builder.Services.AddValidation();
-builder.Services.AddProblemDetails(options =>
+builder.AddCustomerDeskDb();
+builder.Services.AddOpenApi(options =>
 {
-    options.CustomizeProblemDetails = context =>
+    options.AddDocumentTransformer((document, _, _) =>
     {
-        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
-    };
-});
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddScoped<ICustomerService, CustomerService>();
-builder.Services.AddExceptionHandler<AppExceptionHandler>();
-builder.Services.ConfigureHttpJsonOptions(options =>
-{
-    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT"
+        };
+
+        return Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+
+        if (metadata.OfType<IAllowAnonymous>().Any() || !metadata.OfType<IAuthorizeData>().Any())
+            return Task.CompletedTask;
+
+        operation.Security ??= [];
+        operation.Security.Add(new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
+        });
+
+        return Task.CompletedTask;
+    });
 });
 
-builder.Services.AddOpenApi(o =>
-{
-    o.AddDocumentTransformer<BearerSecurityTransformer>();
-    o.AddOperationTransformer<BearerOperationSecurityTransformer>();
-});
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(o =>
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
     {
-        o.MapInboundClaims = false;
-        o.TokenValidationParameters = new()
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(signingKey),
+
             ValidateIssuer = true,
+            ValidIssuer = issuer,
+
             ValidateAudience = true,
+            ValidAudience = audience,
+
             ValidateLifetime = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
-            ClockSkew = TimeSpan.FromMinutes(1),
-            NameClaimType = "name",
+            ClockSkew = TimeSpan.FromSeconds(30),
             RoleClaimType = "role"
         };
     });
 
-builder.Services.AddAuthorizationBuilder().AddPolicy("AdminOnly", p =>
-    p.RequireAssertion(context => context.User.Claims.Any(claim =>
-        (claim.Type == "role" || claim.Type == "roles" || claim.Type == System.Security.Claims.ClaimTypes.Role ||
-         claim.Type.EndsWith("/claims/role", StringComparison.OrdinalIgnoreCase)) &&
-        string.Equals(claim.Value, "Admin", StringComparison.OrdinalIgnoreCase))));
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 
 var app = builder.Build();
-
-app.UseExceptionHandler();
-app.UseStatusCodePages();
+app.MigrateDb();
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
 
-    foreach (var (name, role) in new[] { ("admin", "Admin"), ("agent", "Agent") })
+    if (!db.Users.Any(user => user.Role == "Admin"))
     {
-        if (db.Users.Any(u => u.Username == name)) continue;
-        var u = new User { Username = name, Role = role };
-        u.PasswordHash = new PasswordHasher<User>().HashPassword(u,
-            app.Configuration[$"Seed:{role}Password"] ?? throw new InvalidOperationException($"Seed:{role}Password missing"));
-        db.Users.Add(u);
+        var username = app.Configuration["BootstrapAdmin:Username"]?.Trim().ToLowerInvariant();
+        var password = app.Configuration["BootstrapAdmin:Password"];
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException("Bootstrap admin credentials are missing.");
+
+        var admin = new User
+        {
+            Username = username,
+            Role = "Admin"
+        };
+
+        admin.PasswordHash = new PasswordHasher<User>()
+            .HashPassword(admin, password);
+
+        db.Users.Add(admin);
+        db.SaveChanges();
     }
-    db.SaveChanges();
 }
 
 if (app.Environment.IsDevelopment())
@@ -85,11 +116,11 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "CustomerDesk API v1"));
 }
-
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapAuthEndpoints();
+app.MapUserEndpoints();
 app.MapCustomerEndpoints();
 
 app.Run();

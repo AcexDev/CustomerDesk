@@ -1,10 +1,9 @@
-// Data/User.cs
-namespace CustomerDesk.Api.Data;
+namespace CustomerDesk.Api.Models;
 
 public class User
 {
     public int Id { get; set; }
     public string Username { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
-    public string Role { get; set; } = "Agent";   // "Admin" or "Agent"
+    public string Role { get; set; } = "Agent";
 }

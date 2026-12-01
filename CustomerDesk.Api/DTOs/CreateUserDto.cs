@@ -1,4 +1,3 @@
-// DTOs/CreateUserDto.cs
 using System.ComponentModel.DataAnnotations;
 
 namespace CustomerDesk.Api.DTOs;
