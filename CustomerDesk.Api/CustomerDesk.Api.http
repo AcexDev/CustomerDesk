@@ -1,2 +1,30 @@
-###
-GET http://127.0.0.1:5000/api/customers
+@host = http://localhost:5176
+
+### List customers
+GET {{host}}/api/customers
+
+### Check email and phone availability
+GET {{host}}/api/customers/availability?email=jane@example.com&phone=555-0100
+
+### Get a customer
+GET {{host}}/api/customers/1
+
+### Create a customer
+POST {{host}}/api/customers
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "phone": "555-0100"
+}
+
+### Update a customer
+PUT {{host}}/api/customers/1
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "phone": "555-0100"
+}

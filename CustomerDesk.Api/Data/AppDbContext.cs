@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using CustomerDesk.Api.Models;
 
 namespace CustomerDesk.Api.Data;
 
@@ -8,12 +9,7 @@ public class AppDbContext : DbContext
     {
     }
 
-    public DbSet<Customer> Customers
-    {
-        get { return Set<Customer>(); }
-    }
-
-    public DbSet<User> Users => Set<User>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
