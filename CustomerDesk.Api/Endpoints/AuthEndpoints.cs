@@ -3,6 +3,7 @@ using System.Security.Claims;
 using CustomerDesk.Api.Data;
 using CustomerDesk.Api.DTOs;
 using CustomerDesk.Api.Models;
+using CustomerDesk.Api.Responses;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -29,7 +30,9 @@ public static class AuthEndpoints
                     user.PasswordHash,
                     request.Password) == PasswordVerificationResult.Failed)
             {
-                return Results.Unauthorized();
+                return Results.Json(
+                    ApiResponse.Fail("Invalid username or password."),
+                    statusCode: StatusCodes.Status401Unauthorized);
             }
 
             var key = new SymmetricSecurityKey(
@@ -55,8 +58,11 @@ public static class AuthEndpoints
 
             var tokenText = new JwtSecurityTokenHandler().WriteToken(token);
 
-            return Results.Ok(new { token = tokenText, expiresAt });
+            return Results.Ok(ApiResponse.Ok(
+                new { token = tokenText, expiresAt },
+                "Login successful."));
         })
-        .AllowAnonymous();
+        .AllowAnonymous()
+        .AddEndpointFilter<ApiValidationFilter>();
     }
 }

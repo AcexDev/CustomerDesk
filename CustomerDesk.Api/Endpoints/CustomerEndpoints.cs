@@ -1,6 +1,7 @@
 using CustomerDesk.Api.Data;
 using CustomerDesk.Api.DTOs;
 using CustomerDesk.Api.Models;
+using CustomerDesk.Api.Responses;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomerDesk.Api.Endpoints;
@@ -13,7 +14,8 @@ public static class CustomerEndpoints
     {
         var group = app.MapGroup("/api/customers")
             .WithTags("Customers")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .AddEndpointFilter<ApiValidationFilter>();
 
         group.MapGet("/", async (string? name, string? email, AppDbContext db) =>
         {
@@ -28,29 +30,35 @@ public static class CustomerEndpoints
                 query = query.Where(customer => customer.Email.Contains(emailFilter));
             }
 
-            return await query.OrderBy(customer => customer.FullName)
+            var customers = await query.OrderBy(customer => customer.FullName)
                 .ThenBy(customer => customer.Id)
                 .Select(customer => new CustomerDto(customer.Id, customer.FullName, customer.Email, customer.Phone, customer.CreatedAt, customer.UpdatedAt))
                 .ToListAsync();
+
+            return Results.Ok(ApiResponse.Ok(customers, "Customers retrieved."));
         });
 
         group.MapGet("/availability", async (string? email, string? phone, AppDbContext db) =>
         {
             if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(phone))
-                return Results.BadRequest("Provide an email, a phone number, or both.");
+                return Results.BadRequest(
+                    ApiResponse.Fail("Provide an email, a phone number, or both."));
 
             var emailValue = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
             var phoneValue = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
 
-            return Results.Ok(new AvailabilityDto(
+            return Results.Ok(ApiResponse.Ok(new AvailabilityDto(
                 emailValue is null || !await db.Customers.AnyAsync(customer => customer.Email == emailValue),
-                phoneValue is null || !await db.Customers.AnyAsync(customer => customer.Phone == phoneValue)));
+                phoneValue is null || !await db.Customers.AnyAsync(customer => customer.Phone == phoneValue)),
+                "Customer contact availability checked."));
         });
 
         group.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
-            return customer is null ? Results.NotFound() : Results.Ok(ToDto(customer));
+            return customer is null
+                ? Results.NotFound(ApiResponse.Fail("Customer not found."))
+                : Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer retrieved."));
         }).WithName(GetCustomerEndpointName);
 
         group.MapPost("/", async (CreateCustomerDto newCustomer, AppDbContext db) =>
@@ -58,7 +66,8 @@ public static class CustomerEndpoints
             var email = newCustomer.Email.Trim().ToLowerInvariant();
             var phone = newCustomer.Phone.Trim();
             if (await EmailInUse(db, email) || await PhoneInUse(db, phone))
-                return Results.Conflict("A customer already uses this email or phone number.");
+                return Results.Conflict(
+                    ApiResponse.Fail("A customer already uses this email or phone number."));
 
             var customer = new Customer
             {
@@ -71,37 +80,45 @@ public static class CustomerEndpoints
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
 
-            return Results.CreatedAtRoute(GetCustomerEndpointName, new { id = customer.Id }, ToDto(customer));
+            return Results.CreatedAtRoute(
+                GetCustomerEndpointName,
+                new { id = customer.Id },
+                ApiResponse.Ok(ToDto(customer), "Customer created."));
         });
 
         group.MapPut("/{id:int}", async (int id, UpdateCustomerDto updatedCustomer, AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
-            if (customer is null) return Results.NotFound();
+            if (customer is null)
+                return Results.NotFound(ApiResponse.Fail("Customer not found."));
 
             var email = updatedCustomer.Email.Trim().ToLowerInvariant();
             var phone = updatedCustomer.Phone.Trim();
             if (await EmailInUse(db, email, id) || await PhoneInUse(db, phone, id))
-                return Results.Conflict("Another customer already uses this email or phone number.");
+                return Results.Conflict(
+                    ApiResponse.Fail("Another customer already uses this email or phone number."));
 
             customer.FullName = updatedCustomer.FullName.Trim();
             customer.Email = email;
             customer.Phone = phone;
+            customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
 
-            return Results.Ok(ToDto(customer));
+            return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer updated."));
         });
 
         group.MapPatch("/{id:int}", async (int id, PatchCustomerDto updatedCustomer, AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
-            if (customer is null) return Results.NotFound();
+            if (customer is null)
+                return Results.NotFound(ApiResponse.Fail("Customer not found."));
 
             var email = updatedCustomer.Email?.Trim().ToLowerInvariant();
             var phone = updatedCustomer.Phone?.Trim();
             if ((email is not null && await EmailInUse(db, email, id)) ||
                 (phone is not null && await PhoneInUse(db, phone, id)))
-                return Results.Conflict("Another customer already uses this email or phone number.");
+                return Results.Conflict(
+                    ApiResponse.Fail("Another customer already uses this email or phone number."));
 
             if (updatedCustomer.FullName is not null) customer.FullName = updatedCustomer.FullName.Trim();
             if (email is not null) customer.Email = email;
@@ -109,39 +126,46 @@ public static class CustomerEndpoints
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
 
-            return Results.Ok(ToDto(customer));
+            return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer updated."));
         });
 
         group.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
-            if (customer is null) return Results.NotFound();
+            if (customer is null)
+                return Results.NotFound(ApiResponse.Fail("Customer not found."));
 
             customer.IsDeleted = true;
             await db.SaveChangesAsync();
-            return Results.NoContent();
+            return Results.Ok(ApiResponse.Ok(null, "Customer deleted."));
         }).RequireAuthorization("AdminOnly");
 
         group.MapGet("/deleted", async (AppDbContext db) =>
-            await db.Customers.IgnoreQueryFilters()
+        {
+            var customers = await db.Customers.IgnoreQueryFilters()
                 .Where(customer => customer.IsDeleted)
                 .OrderBy(customer => customer.Id)
                 .Select(customer => new CustomerDto(customer.Id, customer.FullName, customer.Email, customer.Phone, customer.CreatedAt, customer.UpdatedAt))
-                .ToListAsync());
+                .ToListAsync();
+
+            return Results.Ok(ApiResponse.Ok(customers, "Deleted customers retrieved."));
+        });
 
         group.MapPost("/{id:int}/restore", async (int id, AppDbContext db) =>
         {
             var customer = await db.Customers.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(customer => customer.Id == id && customer.IsDeleted);
-            if (customer is null) return Results.NotFound();
+            if (customer is null)
+                return Results.NotFound(ApiResponse.Fail("Deleted customer not found."));
 
             if (await EmailInUse(db, customer.Email) || await PhoneInUse(db, customer.Phone))
-                return Results.Conflict("Another customer already uses this email or phone number.");
+                return Results.Conflict(
+                    ApiResponse.Fail("Another customer already uses this email or phone number."));
 
             customer.IsDeleted = false;
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
-            return Results.Ok(ToDto(customer));
+            return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer restored."));
         }).RequireAuthorization("AdminOnly");
     }
 

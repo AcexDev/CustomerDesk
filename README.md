@@ -1,10 +1,10 @@
 # CustomerDesk
 
-CustomerDesk is an ASP.NET Core 10 API for managing customer records. It uses minimal APIs, Entity Framework Core, SQLite, and JWT bearer authentication.
+CustomerDesk is an ASP.NET Core 10 API for managing customer records. It uses minimal APIs, Entity Framework Core, PostgreSQL, and JWT bearer authentication.
 
 ## Run the API
 
-Install the .NET 10 SDK. From the repository root, configure local secrets once:
+Install the .NET 10 SDK and PostgreSQL. From the repository root, configure local secrets once:
 
 ```powershell
 $bytes = New-Object byte[] 32
@@ -16,9 +16,10 @@ $rng.Dispose()
 dotnet user-secrets set "Jwt:Key" $key --project .\CustomerDesk.Api
 dotnet user-secrets set "BootstrapAdmin:Username" "admin" --project .\CustomerDesk.Api
 dotnet user-secrets set "BootstrapAdmin:Password" "replace-with-your-own-password" --project .\CustomerDesk.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=CustomerDesk;Username=postgres;Password=replace-with-your-own-password" --project .\CustomerDesk.Api
 ```
 
-Keep the signing key and bootstrap password in User Secrets; don't commit them. The first startup applies database migrations and creates the bootstrap Admin if one doesn't already exist.
+Keep the signing key, database password, and bootstrap password in User Secrets; don't commit them. The first startup applies database migrations and creates the bootstrap Admin if one doesn't already exist.
 
 Run the API:
 

@@ -1,6 +1,8 @@
 using CustomerDesk.Api.Data;
 using CustomerDesk.Api.Endpoints;
+using CustomerDesk.Api.Responses;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using CustomerDesk.Api.Models;
 using Microsoft.AspNetCore.Identity;
@@ -22,7 +24,6 @@ var issuer = builder.Configuration["Jwt:Issuer"]
 var audience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("JWT audience is missing.");
 
-builder.Services.AddValidation();
 builder.AddCustomerDeskDb();
 builder.Services.AddOpenApi(options =>
 {
@@ -77,12 +78,62 @@ builder.Services
             ClockSkew = TimeSpan.FromSeconds(30),
             RoleClaimType = "role"
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await ApiResponse.WriteFailureAsync(
+                    context.HttpContext,
+                    "Authentication is required.",
+                    StatusCodes.Status401Unauthorized);
+            },
+            OnForbidden = async context =>
+            {
+                await ApiResponse.WriteFailureAsync(
+                    context.HttpContext,
+                    "You are not authorized to perform this action.",
+                    StatusCodes.Status403Forbidden);
+            }
+        };
     });
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    app.Logger.LogError(exception, "Unhandled request exception.");
+
+    if (context.Response.HasStarted)
+        return;
+
+    context.Response.Clear();
+    await ApiResponse.WriteFailureAsync(
+        context,
+        "An unexpected error occurred.",
+        StatusCodes.Status500InternalServerError);
+}));
+
+app.UseStatusCodePages(async statusContext =>
+{
+    var statusCode = statusContext.HttpContext.Response.StatusCode;
+    var message = statusCode switch
+    {
+        StatusCodes.Status404NotFound => "Resource not found.",
+        StatusCodes.Status405MethodNotAllowed => "HTTP method is not allowed for this resource.",
+        _ => "The request could not be completed."
+    };
+
+    await ApiResponse.WriteFailureAsync(
+        statusContext.HttpContext,
+        message,
+        statusCode);
+});
+
 app.MigrateDb();
 
 using (var scope = app.Services.CreateScope())
