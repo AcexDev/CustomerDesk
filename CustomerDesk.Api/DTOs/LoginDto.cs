@@ -1,8 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace CustomerDesk.Api.DTOs;
 
-public record LoginDto(
-    [Required] string Username,
-    [Required] string Password
-);
+public record LoginDto(string Username, string Password);

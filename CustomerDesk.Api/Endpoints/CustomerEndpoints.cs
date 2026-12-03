@@ -2,6 +2,7 @@ using CustomerDesk.Api.Data;
 using CustomerDesk.Api.DTOs;
 using CustomerDesk.Api.Models;
 using CustomerDesk.Api.Responses;
+using CustomerDesk.Api.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomerDesk.Api.Endpoints;
@@ -12,10 +13,12 @@ public static class CustomerEndpoints
 
     public static void MapCustomerEndpoints(this WebApplication app)
     {
+        var logger = app.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(CustomerEndpoints));
+
         var group = app.MapGroup("/api/customers")
             .WithTags("Customers")
-            .RequireAuthorization()
-            .AddEndpointFilter<ApiValidationFilter>();
+            .RequireAuthorization();
 
         group.MapGet("/", async (string? name, string? email, AppDbContext db) =>
         {
@@ -61,13 +64,18 @@ public static class CustomerEndpoints
                 : Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer retrieved."));
         }).WithName(GetCustomerEndpointName);
 
-        group.MapPost("/", async (CreateCustomerDto newCustomer, AppDbContext db) =>
+        group.MapPost("/", async (
+            CreateCustomerDto newCustomer,
+            AppDbContext db) =>
         {
             var email = newCustomer.Email.Trim().ToLowerInvariant();
             var phone = newCustomer.Phone.Trim();
             if (await EmailInUse(db, email) || await PhoneInUse(db, phone))
+            {
+                logger.LogWarning("Customer creation rejected due to duplicate contact details.");
                 return Results.Conflict(
                     ApiResponse.Fail("A customer already uses this email or phone number."));
+            }
 
             var customer = new Customer
             {
@@ -79,14 +87,18 @@ public static class CustomerEndpoints
 
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
+            logger.LogInformation("Customer {CustomerId} created.", customer.Id);
 
             return Results.CreatedAtRoute(
                 GetCustomerEndpointName,
                 new { id = customer.Id },
                 ApiResponse.Ok(ToDto(customer), "Customer created."));
-        });
+        }).AddEndpointFilter<RequestValidationFilter<CreateCustomerDto>>();
 
-        group.MapPut("/{id:int}", async (int id, UpdateCustomerDto updatedCustomer, AppDbContext db) =>
+        group.MapPut("/{id:int}", async (
+            int id,
+            UpdateCustomerDto updatedCustomer,
+            AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
             if (customer is null)
@@ -103,11 +115,15 @@ public static class CustomerEndpoints
             customer.Phone = phone;
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
+            logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
             return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer updated."));
-        });
+        }).AddEndpointFilter<RequestValidationFilter<UpdateCustomerDto>>();
 
-        group.MapPatch("/{id:int}", async (int id, PatchCustomerDto updatedCustomer, AppDbContext db) =>
+        group.MapPatch("/{id:int}", async (
+            int id,
+            PatchCustomerDto updatedCustomer,
+            AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
             if (customer is null)
@@ -125,11 +141,14 @@ public static class CustomerEndpoints
             if (phone is not null) customer.Phone = phone;
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
+            logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
             return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer updated."));
-        });
+        }).AddEndpointFilter<RequestValidationFilter<PatchCustomerDto>>();
 
-        group.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
+        group.MapDelete("/{id:int}", async (
+            int id,
+            AppDbContext db) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == id);
             if (customer is null)
@@ -137,6 +156,7 @@ public static class CustomerEndpoints
 
             customer.IsDeleted = true;
             await db.SaveChangesAsync();
+            logger.LogInformation("Customer {CustomerId} soft-deleted.", customer.Id);
             return Results.Ok(ApiResponse.Ok(null, "Customer deleted."));
         }).RequireAuthorization("AdminOnly");
 
@@ -151,7 +171,9 @@ public static class CustomerEndpoints
             return Results.Ok(ApiResponse.Ok(customers, "Deleted customers retrieved."));
         });
 
-        group.MapPost("/{id:int}/restore", async (int id, AppDbContext db) =>
+        group.MapPost("/{id:int}/restore", async (
+            int id,
+            AppDbContext db) =>
         {
             var customer = await db.Customers.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(customer => customer.Id == id && customer.IsDeleted);
@@ -165,6 +187,7 @@ public static class CustomerEndpoints
             customer.IsDeleted = false;
             customer.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
+            logger.LogInformation("Customer {CustomerId} restored.", customer.Id);
             return Results.Ok(ApiResponse.Ok(ToDto(customer), "Customer restored."));
         }).RequireAuthorization("AdminOnly");
     }
