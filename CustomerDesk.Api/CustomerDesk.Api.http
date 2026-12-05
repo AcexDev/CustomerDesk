@@ -1,5 +1,5 @@
 @host = http://localhost:5176
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwibmFtZSI6ImFkbWluIiwicm9sZSI6IkFkbWluIiwiZXhwIjoxNzk2MjkwMjY3LCJpc3MiOiJDdXN0b21lckRlc2suQXBpIiwiYXVkIjoiQ3VzdG9tZXJEZXNrLkNsaWVudCJ9.52yXrIQMpZVNNsf0f2JZ2q-ztMAeQKvVRu55BTbhPl4
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0IiwibmFtZSI6ImFjZXgiLCJyb2xlIjoiQWdlbnQiLCJleHAiOjE3OTY0ODE2MzAsImlzcyI6IkN1c3RvbWVyRGVzay5BcGkiLCJhdWQiOiJDdXN0b21lckRlc2suQ2xpZW50In0.QFr-5VHftXrbbK_ICQCB364GtwHL6qyuSbYZ7kJhqYA
 
 ### Log in as the bootstrap Admin
 POST {{host}}/api/auth/login
@@ -36,13 +36,26 @@ Content-Type: application/json
 GET {{host}}/api/customers
 Authorization: Bearer {{token}}
 
+###
+GET {{host}}/api/customers
+Authorization: Bearer {{token}}
+
+{
+  "id": 1
+}
+
+###
+GET {{host}}/api/customers/availability?email=acexdev02@gmail.com&phone=09163114032
+Authorization: Bearer {{token}}
+
+
 ### Create a customer (requires any valid token)
 POST {{host}}/api/customers
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "fullName": "Jane Doe",
-  "email": "jane2@example.com",
-  "phone": "563-0100"
+  "fullName": "John Doe",
+  "email": "john1@example.com",
+  "phone": "573-0100"
 }

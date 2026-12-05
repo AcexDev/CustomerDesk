@@ -15,20 +15,6 @@ public static class UserEndpoints
         var logger = app.Services.GetRequiredService<ILoggerFactory>()
             .CreateLogger(typeof(UserEndpoints));
 
-        app.MapGet("/api/users/{id:int}", async (int id, AppDbContext db) =>
-        {
-            var user = await db.Users
-                .Where(user => user.Id == id)
-                .Select(user => new { user.Id, user.Username, user.Role })
-                .FirstOrDefaultAsync();
-
-            return user is null
-                ? Results.NotFound(ApiResponse.Fail("User not found."))
-                : Results.Ok(ApiResponse.Ok(user, "User retrieved."));
-        })
-        .WithTags("Users")
-        .RequireAuthorization("AdminOnly");
-
         app.MapPost("/api/users", async (
             CreateUserDto request,
             AppDbContext db) =>

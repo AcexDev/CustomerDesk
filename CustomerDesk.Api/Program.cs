@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Events;
+using CustomerDesk.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -121,6 +122,9 @@ builder.Services
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddControllers();
+
 var app = builder.Build();
 
 app.Use(async (context, next) =>
@@ -210,6 +214,8 @@ if (app.Environment.IsDevelopment())
 }
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapControllers();
 
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
