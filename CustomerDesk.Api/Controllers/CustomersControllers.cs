@@ -218,4 +218,31 @@ public class CustomersController : ControllerBase
 
         return Ok(ApiResponse.Ok(customers, "Deleted customers retrieved."));
     }
+
+    [HttpPost("{id:int}/restore")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> Restore(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _customerService.RestoreAsync(
+            id,
+            cancellationToken);
+
+        if (result.Status == CustomerRestoreStatus.NotFound)
+        {
+            return NotFound(ApiResponse.Fail("Deleted customer not found."));
+        }
+
+        if (result.Status == CustomerRestoreStatus.ContactConflict)
+        {
+            return Conflict(
+                ApiResponse.Fail(
+                    "Another customer already uses this email or phone number."));
+        }
+
+        _logger.LogInformation("Customer {CustomerId} restored.", id);
+
+        return Ok(ApiResponse.Ok(result.Customer, "Customer restored."));
+    }
 }

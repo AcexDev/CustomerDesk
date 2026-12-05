@@ -40,4 +40,8 @@ public interface ICustomerService
     Task<IReadOnlyList<CustomerDto>> GetDeletedAsync(
         CancellationToken cancellationToken
     );
+
+    Task<CustomerRestoreResult> RestoreAsync(
+        int id,
+        CancellationToken cancellationToken);
 }

@@ -273,4 +273,51 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
                 customer.UpdatedAt))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<CustomerRestoreResult> RestoreAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var customer = await db.Customers
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                customer => customer.Id == id && customer.IsDeleted,
+                cancellationToken);
+
+        if (customer is null)
+        {
+            return new CustomerRestoreResult(
+                CustomerRestoreStatus.NotFound,
+                null);
+        }
+
+        var contactAlreadyUsed = await db.Customers.AnyAsync(
+            other => other.Email == customer.Email ||
+                other.Phone == customer.Phone,
+            cancellationToken);
+
+        if (contactAlreadyUsed)
+        {
+            return new CustomerRestoreResult(
+                CustomerRestoreStatus.ContactConflict,
+                null);
+        }
+
+        customer.IsDeleted = false;
+        customer.UpdatedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        var restoredCustomer = new CustomerDto(
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.Phone,
+            customer.CreatedAt,
+            customer.UpdatedAt);
+
+        return new CustomerRestoreResult(
+            CustomerRestoreStatus.Restored,
+            restoredCustomer);
+    }
 }
