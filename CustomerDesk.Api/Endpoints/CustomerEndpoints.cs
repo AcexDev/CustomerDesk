@@ -20,16 +20,6 @@ public static class CustomerEndpoints
             .WithTags("Customers")
             .RequireAuthorization();
 
-        group.MapGet("/deleted", async (AppDbContext db) =>
-        {
-            var customers = await db.Customers.IgnoreQueryFilters()
-                .Where(customer => customer.IsDeleted)
-                .OrderBy(customer => customer.Id)
-                .Select(customer => new CustomerDto(customer.Id, customer.FullName, customer.Email, customer.Phone, customer.CreatedAt, customer.UpdatedAt))
-                .ToListAsync();
-
-            return Results.Ok(ApiResponse.Ok(customers, "Deleted customers retrieved."));
-        });
 
         group.MapPost("/{id:int}/restore", async (
             int id,

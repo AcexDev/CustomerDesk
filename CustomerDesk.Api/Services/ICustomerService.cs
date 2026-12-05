@@ -36,4 +36,8 @@ public interface ICustomerService
     Task<bool> DeleteAsync(
     int id,
     CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CustomerDto>> GetDeletedAsync(
+        CancellationToken cancellationToken
+    );
 }

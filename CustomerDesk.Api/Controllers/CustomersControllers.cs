@@ -188,6 +188,7 @@ public class CustomersController : ControllerBase
 
         return Ok(ApiResponse.Ok(result.Customer, "Customer updated."));
     }
+
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> Delete(
@@ -206,5 +207,15 @@ public class CustomersController : ControllerBase
         _logger.LogInformation("Customer {CustomerId} soft-deleted.", id);
 
         return Ok(ApiResponse.Ok(null, "Customer deleted."));
+    }
+
+    [HttpGet("deleted")]
+    public async Task<IActionResult> GetDeleted(
+        CancellationToken cancellationToken)
+    {
+        var customers = await _customerService.GetDeletedAsync(
+            cancellationToken);
+
+        return Ok(ApiResponse.Ok(customers, "Deleted customers retrieved."));
     }
 }

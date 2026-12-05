@@ -255,5 +255,22 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         await db.SaveChangesAsync(cancellationToken);
 
         return true;
-}
+    }
+    public async Task<IReadOnlyList<CustomerDto>> GetDeletedAsync(
+        CancellationToken cancellationToken)
+    {
+        return await db.Customers
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(customer => customer.IsDeleted)
+            .OrderBy(customer => customer.Id)
+            .Select(customer => new CustomerDto(
+                customer.Id,
+                customer.FullName,
+                customer.Email,
+                customer.Phone,
+                customer.CreatedAt,
+                customer.UpdatedAt))
+            .ToListAsync(cancellationToken);
+    }
 }
