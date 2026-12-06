@@ -1,5 +1,7 @@
 using System.Net.Mail;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Auth;
+using CustomerDesk.Api.Contracts.Customers;
+using CustomerDesk.Api.Contracts.Users;
 using CustomerDesk.Api.Responses;
 
 namespace CustomerDesk.Api.Validation;

@@ -1,4 +1,4 @@
-namespace CustomerDesk.Api.DTOs;
+namespace CustomerDesk.Api.Contracts.Customers;
 
 public record CustomerDto(
     int Id,

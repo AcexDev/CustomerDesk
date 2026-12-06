@@ -1,4 +1,4 @@
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Auth;
 using CustomerDesk.Api.Responses;
 using CustomerDesk.Api.Services;
 using CustomerDesk.Api.Validation;

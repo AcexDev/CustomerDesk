@@ -1,4 +1,4 @@
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Auth;
 
 namespace CustomerDesk.Api.Services;
 

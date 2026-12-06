@@ -2,7 +2,7 @@ using CustomerDesk.Api.Responses;
 using CustomerDesk.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Customers;
 using CustomerDesk.Api.Validation;
 
 

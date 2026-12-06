@@ -1,6 +1,8 @@
 using CustomerDesk.Api.Data;
 using CustomerDesk.Api.Responses;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Auth;
+using CustomerDesk.Api.Contracts.Customers;
+using CustomerDesk.Api.Contracts.Users;
 using CustomerDesk.Api.Validation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;

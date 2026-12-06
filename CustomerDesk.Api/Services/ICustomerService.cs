@@ -1,11 +1,13 @@
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Customers;
 namespace CustomerDesk.Api.Services;
 
 public interface ICustomerService
 {
-    Task<IReadOnlyList<CustomerDto>> GetAllAsync(
+    Task<PagedResult<CustomerDto>> GetAllAsync(
         string? name,
         string? email,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken);
 
     Task<CustomerDto?> GetByIdAsync(

@@ -1,4 +1,6 @@
-namespace CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Customers;
+
+namespace CustomerDesk.Api.Services;
 
 public enum CustomerRestoreStatus{
     Restored,
