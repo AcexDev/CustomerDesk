@@ -2,6 +2,7 @@
 **/bin/
 **/obj/
 **/out/
+**/logs/
 
 # Visual Studio and editor files
 .vs/
@@ -34,3 +35,4 @@ Thumbs.db
 
 #sides
 GradeChecker/
+.http

@@ -1,6 +1,9 @@
 using CustomerDesk.Api.Data;
-using CustomerDesk.Api.Endpoints;
+using CustomerDesk.Api.Responses;
+using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Validation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using CustomerDesk.Api.Models;
 using Microsoft.AspNetCore.Identity;
@@ -8,8 +11,22 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Serilog;
+using Serilog.Events;
+using CustomerDesk.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((_, loggerConfiguration) => loggerConfiguration
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.File(
+        path: Path.Combine(builder.Environment.ContentRootPath, "logs", "customerdesk-.log"),
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 14));
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT signing key is missing.");
@@ -22,8 +39,14 @@ var issuer = builder.Configuration["Jwt:Issuer"]
 var audience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("JWT audience is missing.");
 
-builder.Services.AddValidation();
 builder.AddCustomerDeskDb();
+builder.Services.AddSingleton<IRequestValidator<CreateUserDto>, CreateUserValidator>();
+builder.Services.AddSingleton<IRequestValidator<LoginDto>, LoginValidator>();
+builder.Services.AddSingleton<IRequestValidator<CreateCustomerDto>, CreateCustomerValidator>();
+builder.Services.AddSingleton<IRequestValidator<UpdateCustomerDto>, UpdateCustomerValidator>();
+builder.Services.AddSingleton<IRequestValidator<PatchCustomerDto>, PatchCustomerValidator>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer((document, _, _) =>
@@ -77,12 +100,86 @@ builder.Services
             ClockSkew = TimeSpan.FromSeconds(30),
             RoleClaimType = "role"
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await ApiResponse.WriteFailureAsync(
+                    context.HttpContext,
+                    "Authentication is required.",
+                    StatusCodes.Status401Unauthorized);
+            },
+            OnForbidden = async context =>
+            {
+                await ApiResponse.WriteFailureAsync(
+                    context.HttpContext,
+                    "You are not authorized to perform this action.",
+                    StatusCodes.Status403Forbidden);
+            }
+        };
     });
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddControllers();
+
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+    try
+    {
+        await next(context);
+    }
+    finally
+    {
+        stopwatch.Stop();
+        app.Logger.LogInformation(
+            "HTTP {Method} {Path} returned {StatusCode} in {ElapsedMilliseconds} ms. TraceId: {TraceId}",
+            context.Request.Method,
+            context.Request.Path,
+            context.Response.StatusCode,
+            stopwatch.ElapsedMilliseconds,
+            context.TraceIdentifier);
+    }
+});
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    app.Logger.LogError(exception, "Unhandled request exception.");
+
+    if (context.Response.HasStarted)
+        return;
+
+    context.Response.Clear();
+    await ApiResponse.WriteFailureAsync(
+        context,
+        "An unexpected error occurred.",
+        StatusCodes.Status500InternalServerError);
+}));
+
+app.UseStatusCodePages(async statusContext =>
+{
+    var statusCode = statusContext.HttpContext.Response.StatusCode;
+    var message = statusCode switch
+    {
+        StatusCodes.Status404NotFound => "Resource not found.",
+        StatusCodes.Status405MethodNotAllowed => "HTTP method is not allowed for this resource.",
+        _ => "The request could not be completed."
+    };
+
+    await ApiResponse.WriteFailureAsync(
+        statusContext.HttpContext,
+        message,
+        statusCode);
+});
+
 app.MigrateDb();
 
 using (var scope = app.Services.CreateScope())
@@ -119,8 +216,6 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapAuthEndpoints();
-app.MapUserEndpoints();
-app.MapCustomerEndpoints();
+app.MapControllers();
 
 app.Run();

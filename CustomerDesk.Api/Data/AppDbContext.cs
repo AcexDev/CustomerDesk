@@ -17,10 +17,10 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Customer>().HasQueryFilter(c => !c.IsDeleted);
         modelBuilder.Entity<Customer>().HasIndex(c => c.Email)
             .IsUnique()
-            .HasFilter("\"IsDeleted\" = 0");
+            .HasFilter("\"IsDeleted\" = FALSE");
         modelBuilder.Entity<Customer>().HasIndex(c => c.Phone)
             .IsUnique()
-            .HasFilter("\"IsDeleted\" = 0");
+            .HasFilter("\"IsDeleted\" = FALSE");
         modelBuilder.Entity<User>()
             .HasIndex(user => user.Username)
             .IsUnique();
