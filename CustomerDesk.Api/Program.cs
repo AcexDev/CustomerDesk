@@ -1,5 +1,4 @@
 using CustomerDesk.Api.Data;
-using CustomerDesk.Api.Endpoints;
 using CustomerDesk.Api.Responses;
 using CustomerDesk.Api.DTOs;
 using CustomerDesk.Api.Validation;
@@ -46,6 +45,8 @@ builder.Services.AddSingleton<IRequestValidator<LoginDto>, LoginValidator>();
 builder.Services.AddSingleton<IRequestValidator<CreateCustomerDto>, CreateCustomerValidator>();
 builder.Services.AddSingleton<IRequestValidator<UpdateCustomerDto>, UpdateCustomerValidator>();
 builder.Services.AddSingleton<IRequestValidator<PatchCustomerDto>, PatchCustomerValidator>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer((document, _, _) =>
@@ -216,9 +217,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-
-app.MapAuthEndpoints();
-app.MapUserEndpoints();
-app.MapCustomerEndpoints();
 
 app.Run();
