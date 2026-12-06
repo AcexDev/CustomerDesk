@@ -35,17 +35,63 @@ public class CustomersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(
+    [HttpGet]
+public async Task<IActionResult> GetAll(
         [FromQuery] string? name,
         [FromQuery] string? email,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var customers = await _customerService.GetAllAsync(
+        const int maximumPageSize = 100;
+
+        if (page < 1)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    "Page must be at least 1.",
+                    new ApiError("page", "Page must be at least 1.")));
+        }
+
+        if (pageSize < 1 || pageSize > maximumPageSize)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    $"Page size must be between 1 and {maximumPageSize}.",
+                    new ApiError(
+                        "pageSize",
+                        $"Page size must be between 1 and {maximumPageSize}.")));
+        }
+
+        if (((long)page - 1) * pageSize > int.MaxValue)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    "The requested page is too large.",
+                    new ApiError("page", "The requested page is too large.")));
+        }
+
+        var result = await _customerService.GetAllAsync(
             name,
             email,
+            page,
+            pageSize,
             cancellationToken);
 
-        return Ok(ApiResponse.Ok(customers, "Customers retrieved."));
+        var meta = new
+        {
+            result.Page,
+            result.PageSize,
+            result.TotalItems,
+            result.TotalPages,
+            HasPreviousPage = result.Page > 1,
+            HasNextPage = result.Page < result.TotalPages
+        };
+
+        return Ok(ApiResponse.Ok(
+            result.Items,
+            "Customers retrieved.",
+            meta));
     }
 
     [HttpGet("{id:int}", Name = "GetCustomer")]
