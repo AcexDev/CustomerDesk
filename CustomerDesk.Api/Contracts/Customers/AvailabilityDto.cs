@@ -1,5 +1,5 @@
 // DTOs/AvailabilityDto.cs
-namespace CustomerDesk.Api.DTOs;
+namespace CustomerDesk.Api.Contracts.Customers;
 
 public record AvailabilityDto(
     bool EmailAvailable, 

@@ -1,7 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using CustomerDesk.Api.Data;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Auth;
 using CustomerDesk.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;

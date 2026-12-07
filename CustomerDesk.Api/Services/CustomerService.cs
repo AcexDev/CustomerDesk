@@ -1,5 +1,5 @@
 using CustomerDesk.Api.Data;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Customers;
 using CustomerDesk.Api.Models;
 using CustomerDesk.Api.Responses;
 using Microsoft.AspNetCore.Mvc;
@@ -7,11 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CustomerDesk.Api.Services;
 
-public sealed class CustomerService(AppDbContext db) : ICustomerService
+public sealed class CustomerService(AppDbContext db, ILogger<CustomerService> logger) : ICustomerService
 {
-    public async Task<IReadOnlyList<CustomerDto>> GetAllAsync(
+    public async Task<PagedResult<CustomerDto>> GetAllAsync(
         string? name,
         string? email,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken)
     {
         var query = db.Customers
@@ -30,9 +32,18 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
             query = query.Where(customer => customer.Email.Contains(emailFilter));
         }
 
-        return await query
+        var totalItems = await query.CountAsync(cancellationToken);
+        var totalPages = totalItems == 0
+            ? 0
+            : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+        var skip = (int)(((long)page - 1) * pageSize);
+
+        var customers = await query
             .OrderBy(customer => customer.FullName)
             .ThenBy(customer => customer.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .Select(customer => new CustomerDto(
                 customer.Id,
                 customer.FullName,
@@ -41,6 +52,13 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
                 customer.CreatedAt,
                 customer.UpdatedAt))
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<CustomerDto>(
+            customers,
+            page,
+            pageSize,
+            totalItems,
+            totalPages);
     }
 
     public async Task<CustomerDto?> GetByIdAsync(
@@ -111,6 +129,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
 
         db.Customers.Add(customer);
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} created.", customer.Id);
 
         return new CustomerDto(
             customer.Id,
@@ -159,6 +178,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
         var updatedCustomer = new CustomerDto(
             customer.Id,
@@ -222,6 +242,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
 
         customer.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
         var updatedCustomer = new CustomerDto(
             customer.Id,
@@ -253,6 +274,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} soft-deleted.", id);
 
         return true;
     }
@@ -307,6 +329,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} restored.", id);
 
         var restoredCustomer = new CustomerDto(
             customer.Id,

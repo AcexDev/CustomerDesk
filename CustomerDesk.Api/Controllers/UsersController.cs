@@ -1,4 +1,4 @@
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Users;
 using CustomerDesk.Api.Responses;
 using CustomerDesk.Api.Services;
 using CustomerDesk.Api.Validation;
@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CustomerDesk.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "AdminOnly")]
+[Authorize]
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
@@ -23,6 +23,7 @@ public class UsersController : ControllerBase
         _createUserValidator = createUserValidator;
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpGet("{id:int}", Name = "GetUser")]
     public async Task<IActionResult> GetById(
         int id,
@@ -38,6 +39,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse.Ok(user, "User retrieved."));
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpPost]
     public async Task<IActionResult> Create(
         [FromBody] CreateUserDto request,
@@ -67,5 +69,31 @@ public class UsersController : ControllerBase
             "GetUser",
             new { id = user.Id },
             ApiResponse.Ok(user, "User created."));
+    }
+
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentUser(
+        CancellationToken cancellationToken
+    )
+    {
+        var subject = User.FindFirst("sub")?.Value;
+        if (!int.TryParse(subject, out var userId))
+        {
+            return Unauthorized(
+                ApiResponse.Fail("Invalid Authentication Token.")
+            );
+        }
+
+         var user = await _userService.GetByIdAsync(
+            userId,
+            cancellationToken);
+
+        if (user is null)
+        {
+            return NotFound(
+                ApiResponse.Fail("User profile not found."));
+        }
+
+        return Ok(ApiResponse.Ok(user, "Profile retrieved."));
     }
 }

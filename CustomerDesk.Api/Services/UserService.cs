@@ -1,5 +1,5 @@
 using CustomerDesk.Api.Data;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Users;
 using Microsoft.AspNetCore.Identity;
 using CustomerDesk.Api.Models;
 using Microsoft.EntityFrameworkCore;

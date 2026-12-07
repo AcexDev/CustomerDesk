@@ -2,7 +2,7 @@ using CustomerDesk.Api.Responses;
 using CustomerDesk.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using CustomerDesk.Api.DTOs;
+using CustomerDesk.Api.Contracts.Customers;
 using CustomerDesk.Api.Validation;
 
 
@@ -18,34 +18,77 @@ public class CustomersController : ControllerBase
 
     private readonly IRequestValidator<UpdateCustomerDto> _updateCustomerValidator;
     private readonly IRequestValidator<PatchCustomerDto> _patchCustomerValidator;
-    private readonly ILogger<CustomersController> _logger;
 
     public CustomersController(
         ICustomerService customerService,
         IRequestValidator<CreateCustomerDto> createCustomerValidator,
         IRequestValidator<UpdateCustomerDto> updateCustomerValidator,
-        IRequestValidator<PatchCustomerDto> patchCustomerValidator,
-        ILogger<CustomersController> logger)
+        IRequestValidator<PatchCustomerDto> patchCustomerValidator)
     {
         _customerService = customerService;
         _createCustomerValidator = createCustomerValidator;
         _updateCustomerValidator = updateCustomerValidator;
         _patchCustomerValidator = patchCustomerValidator;
-        _logger = logger;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(
+    [HttpGet]
+public async Task<IActionResult> GetAll(
         [FromQuery] string? name,
         [FromQuery] string? email,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var customers = await _customerService.GetAllAsync(
+        const int maximumPageSize = 100;
+
+        if (page < 1)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    "Page must be at least 1.",
+                    new ApiError("page", "Page must be at least 1.")));
+        }
+
+        if (pageSize < 1 || pageSize > maximumPageSize)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    $"Page size must be between 1 and {maximumPageSize}.",
+                    new ApiError(
+                        "pageSize",
+                        $"Page size must be between 1 and {maximumPageSize}.")));
+        }
+
+        if (((long)page - 1) * pageSize > int.MaxValue)
+        {
+            return BadRequest(
+                ApiResponse.Fail(
+                    "The requested page is too large.",
+                    new ApiError("page", "The requested page is too large.")));
+        }
+
+        var result = await _customerService.GetAllAsync(
             name,
             email,
+            page,
+            pageSize,
             cancellationToken);
 
-        return Ok(ApiResponse.Ok(customers, "Customers retrieved."));
+        var meta = new
+        {
+            result.Page,
+            result.PageSize,
+            result.TotalItems,
+            result.TotalPages,
+            HasPreviousPage = result.Page > 1,
+            HasNextPage = result.Page < result.TotalPages
+        };
+
+        return Ok(ApiResponse.Ok(
+            result.Items,
+            "Customers retrieved.",
+            meta));
     }
 
     [HttpGet("{id:int}", Name = "GetCustomer")]
@@ -204,8 +247,6 @@ public class CustomersController : ControllerBase
             return NotFound(ApiResponse.Fail("Customer not found."));
         }
 
-        _logger.LogInformation("Customer {CustomerId} soft-deleted.", id);
-
         return Ok(ApiResponse.Ok(null, "Customer deleted."));
     }
 
@@ -240,8 +281,6 @@ public class CustomersController : ControllerBase
                 ApiResponse.Fail(
                     "Another customer already uses this email or phone number."));
         }
-
-        _logger.LogInformation("Customer {CustomerId} restored.", id);
 
         return Ok(ApiResponse.Ok(result.Customer, "Customer restored."));
     }
