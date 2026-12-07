@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CustomerDesk.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "AdminOnly")]
+[Authorize]
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
@@ -23,6 +23,7 @@ public class UsersController : ControllerBase
         _createUserValidator = createUserValidator;
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpGet("{id:int}", Name = "GetUser")]
     public async Task<IActionResult> GetById(
         int id,
@@ -38,6 +39,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse.Ok(user, "User retrieved."));
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpPost]
     public async Task<IActionResult> Create(
         [FromBody] CreateUserDto request,
