@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CustomerDesk.Api.Services;
 
-public sealed class CustomerService(AppDbContext db) : ICustomerService
+public sealed class CustomerService(AppDbContext db, ILogger<CustomerService> logger) : ICustomerService
 {
     public async Task<PagedResult<CustomerDto>> GetAllAsync(
         string? name,
@@ -129,6 +129,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
 
         db.Customers.Add(customer);
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} created.", customer.Id);
 
         return new CustomerDto(
             customer.Id,
@@ -177,6 +178,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
         var updatedCustomer = new CustomerDto(
             customer.Id,
@@ -240,6 +242,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
 
         customer.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} updated.", customer.Id);
 
         var updatedCustomer = new CustomerDto(
             customer.Id,
@@ -271,6 +274,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} soft-deleted.", id);
 
         return true;
     }
@@ -325,6 +329,7 @@ public sealed class CustomerService(AppDbContext db) : ICustomerService
         customer.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Customer {CustomerId} restored.", id);
 
         var restoredCustomer = new CustomerDto(
             customer.Id,

@@ -18,20 +18,17 @@ public class CustomersController : ControllerBase
 
     private readonly IRequestValidator<UpdateCustomerDto> _updateCustomerValidator;
     private readonly IRequestValidator<PatchCustomerDto> _patchCustomerValidator;
-    private readonly ILogger<CustomersController> _logger;
 
     public CustomersController(
         ICustomerService customerService,
         IRequestValidator<CreateCustomerDto> createCustomerValidator,
         IRequestValidator<UpdateCustomerDto> updateCustomerValidator,
-        IRequestValidator<PatchCustomerDto> patchCustomerValidator,
-        ILogger<CustomersController> logger)
+        IRequestValidator<PatchCustomerDto> patchCustomerValidator)
     {
         _customerService = customerService;
         _createCustomerValidator = createCustomerValidator;
         _updateCustomerValidator = updateCustomerValidator;
         _patchCustomerValidator = patchCustomerValidator;
-        _logger = logger;
     }
 
     [HttpGet]
@@ -250,8 +247,6 @@ public async Task<IActionResult> GetAll(
             return NotFound(ApiResponse.Fail("Customer not found."));
         }
 
-        _logger.LogInformation("Customer {CustomerId} soft-deleted.", id);
-
         return Ok(ApiResponse.Ok(null, "Customer deleted."));
     }
 
@@ -286,8 +281,6 @@ public async Task<IActionResult> GetAll(
                 ApiResponse.Fail(
                     "Another customer already uses this email or phone number."));
         }
-
-        _logger.LogInformation("Customer {CustomerId} restored.", id);
 
         return Ok(ApiResponse.Ok(result.Customer, "Customer restored."));
     }
